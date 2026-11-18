@@ -6,6 +6,8 @@ variable against any other, and imports Tecplot layouts.
 
 This repository holds the downloads. Get the latest from the [Releases](../../releases/latest) page.
 
+![Pressure coefficient on a sphere and a slice plane, in 3-D](images/view3d.png)
+
 | Contours on a 2-D field | XY Line plot |
 |---|---|
 | ![Pressure coefficient around a cylinder](images/contour.png) | ![Exact and computed pressure coefficient](images/xyplot.png) |
@@ -22,7 +24,7 @@ This repository holds the downloads. Get the latest from the [Releases](../../re
    ./flowlens/flowlens
    ```
 
-It needs a desktop session with an OpenGL 3.2 driver and glibc 2.30 or newer (Ubuntu 20.04+, RHEL / Rocky / Alma 9+,
+It needs a desktop session with an OpenGL 3.2 driver and glibc 2.28 or newer (Ubuntu 20.04+, RHEL / Rocky / Alma 8+,
 Debian 11+, Fedora, Arch). Nothing else needs to be installed.
 
 ### macOS (Apple silicon)
@@ -37,6 +39,52 @@ There is no build for Intel Macs.
 
 Start FlowLens and use **File → Open**, or pass files on the command line: `./flowlens/flowlens case.plt`.
 A plain text file of columns (x y, CSV, TSV) opens as an XY Line plot.
+
+## Remote use: FlowLens in your web browser
+
+FlowLens can run on a Linux machine that has your data, with no display, and show its window in your browser.
+Unpack the Linux package there, then on that machine:
+
+```bash
+./flowlens/flowlens --server          # --port N if 8766 is taken
+```
+
+It prints an ssh tunnel command and an address. Run the tunnel command on your own computer and open the address.
+Anyone who has the address, with its token, can do there what you can, so treat it like a password.
+
+### One command from your computer
+
+Add this to `~/.bashrc` (or `~/.zshrc` on a Mac), then open a new terminal:
+
+```bash
+# Start FlowLens on a remote host and tunnel to it, on the first free local port from 8766
+flowlens-remote() {
+  local usage="usage: flowlens-remote [-p path to flowlens on the host] <host>"
+  local prog="~/flowlens/flowlens" host="" port=8766
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -p) [ -n "$2" ] || { echo "$usage" >&2; return 1; }
+          prog="$2"; shift 2 ;;
+      -*) echo "$usage" >&2; return 1 ;;
+      *)  [ -z "$host" ] || { echo "$usage" >&2; return 1; }
+          host="$1"; shift ;;
+    esac
+  done
+  [ -n "$host" ] || { echo "$usage" >&2; return 1; }
+  # An unquoted ~ was expanded to the local home; turn it back into the remote one
+  case "$prog" in "$HOME"/*) prog="~/${prog#"$HOME"/}" ;; esac
+  while { ss -ltn || netstat -an; } 2>/dev/null | grep LISTEN | grep -q "[:.]$port "; do port=$((port + 1)); done
+  ssh -t -o ControlPath=none -L "$port:127.0.0.1:$port" "$host" \
+      "$prog --server --port $port"
+}
+```
+
+```bash
+flowlens-remote user@cluster                              # FlowLens at ~/flowlens/flowlens there
+flowlens-remote -p /path/to/flowlens/flowlens user@cluster
+```
+
+Open the address it prints. Ctrl-C stops FlowLens and closes the tunnel.
 
 ## What it reads
 
